@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>High Sensitivity AR</title>
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+    <script>
+      // クロマキー（緑透過）シェーダー
+      AFRAME.registerShader('chromakey', {
+        schema: {
+          src: {type: 'map'},
+          color: {type: 'color', default: {r: 0, g: 1, b: 0}}
+        },
+        init: function(data) {
+          this.material = new THREE.ShaderMaterial({
+            uniforms: {
+              tex: {value: null},
+              color: {value: new THREE.Color(data.color)}
+            },
+            vertexShader: `
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform sampler2D tex;
+              varying vec2 vUv;
+              void main() {
+                vec4 tColor = texture2D(tex, vUv);
+                float greenDiff = tColor.g - max(tColor.r, tColor.b);
+                if (greenDiff > 0.1) { discard; }
+                gl_FragColor = tColor;
+              }
+            `,
+            transparent: true
+          });
+        },
+        update: function(data) {
+          this.material.uniforms.tex.value = new THREE.VideoTexture(data.src);
+        }
+      });
+    </script>
+  </head>
+  <body style="margin: 0; overflow: hidden;">
+    <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false; patternRatio: 0.9;">
+      
+      <a-assets>
+        <video id="ghost-video" src="test.mp4" loop="true" crossorigin="anonymous" webkit-playsinline playsinline muted autoplay></video>
+      </a-assets>
+
+      <a-marker type="pattern" url="pattern (2).patt">
+        <a-entity
+          geometry="primitive: plane; width: 1.8; height: 1.8"
+          material="shader: chromakey; src: #ghost-video"
+          rotation="-90 0 0"
+          position="0 0.1 0">
+        </a-entity>
+      </a-marker>
+
+      <a-entity camera></a-entity>
+    </a-scene>
+
+    <script>
+      // 画面タップで動画再生（スマホ対策）
+      window.addEventListener('click', function () {
+        document.querySelector('#ghost-video').play();
+      });
+    </script>
+  </body>
+</html>
